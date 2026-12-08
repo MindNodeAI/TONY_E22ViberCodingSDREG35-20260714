@@ -7,6 +7,8 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap');
@@ -393,8 +395,8 @@
             </div>
 
             <div class="p-3 sm:p-4 border-t border-slate-200 bg-white grid grid-cols-3 gap-2 shrink-0 pb-[max(env(safe-area-inset-bottom),1rem)]">
-                <button onclick="healthCheck()" id="healthCheckBtn" class="col-span-1 bg-amber-500 hover:bg-amber-600 text-white font-bold py-2.5 rounded shadow transition-colors flex justify-center items-center gap-1 text-sm sm:text-base">
-                    <i class="fa-solid fa-stethoscope"></i> <span class="hidden sm:inline">需求健檢</span><span class="sm:hidden">健檢</span>
+                <button onclick="openHealthCheckModal()" id="healthCheckBtn" title="上傳 Word、PDF、TXT 規格書進行需求健檢" class="col-span-1 bg-amber-500 hover:bg-amber-600 text-white font-bold py-2.5 rounded shadow transition-colors flex justify-center items-center gap-1 text-sm sm:text-base">
+                    <i class="fa-solid fa-file-medical"></i> <span class="hidden sm:inline">需求健檢</span><span class="sm:hidden">健檢</span>
                 </button>
                 <button onclick="generatePRD()" id="generateBtn" class="col-span-2 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded shadow transition-colors flex justify-center items-center gap-2 text-sm sm:text-base">
                     <i class="fa-solid fa-wand-magic-sparkles"></i> <span>生成 PRD 規格書</span>
@@ -516,6 +518,94 @@
             </div>
             <div class="flex-1 overflow-y-auto p-4" id="historyList">
                 <div class="text-center text-slate-500 py-8"><i class="fa-solid fa-spinner fa-spin text-2xl mb-2"></i><br>正在讀取紀錄...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== PRD Upload Health Check Modal ==================== -->
+    <div id="healthCheckModal" class="hidden fixed inset-0 z-[75] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-xl shadow-2xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden border border-slate-200">
+            <!-- Modal Header -->
+            <div class="bg-gradient-to-r from-amber-500 to-orange-600 text-white p-4 flex justify-between items-center shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-lg bg-white/20 flex items-center justify-center">
+                        <i class="fa-solid fa-stethoscope text-lg"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-bold text-base sm:text-lg leading-tight">PRD / 規格書檔案需求健檢</h2>
+                        <p class="text-[11px] text-amber-100">上傳您的產品規格文件，由 AI 審查顧問進行深度架構診斷</p>
+                    </div>
+                </div>
+                <button onclick="closeHealthCheckModal()" class="text-white/80 hover:text-white w-8 h-8 rounded-full hover:bg-black/20 flex items-center justify-center transition-colors">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="p-5 overflow-y-auto space-y-4 flex-1">
+                <!-- Supported Format Badges -->
+                <div class="flex items-center justify-between flex-wrap gap-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-xs text-amber-800">
+                    <span class="font-bold flex items-center gap-1.5">
+                        <i class="fa-solid fa-circle-check text-amber-600"></i> 支援上傳檔案格式：
+                    </span>
+                    <div class="flex items-center gap-1.5 font-medium">
+                        <span class="bg-white border border-blue-200 text-blue-700 px-2 py-0.5 rounded flex items-center gap-1"><i class="fa-solid fa-file-word"></i> Word (.docx / .doc)</span>
+                        <span class="bg-white border border-red-200 text-red-600 px-2 py-0.5 rounded flex items-center gap-1"><i class="fa-solid fa-file-pdf"></i> PDF (.pdf)</span>
+                        <span class="bg-white border border-slate-300 text-slate-700 px-2 py-0.5 rounded flex items-center gap-1"><i class="fa-solid fa-file-lines"></i> TXT (.txt)</span>
+                    </div>
+                </div>
+
+                <!-- Dropzone -->
+                <div id="prdDropzone"
+                     onclick="document.getElementById('prdFileInput').click()"
+                     class="border-2 border-dashed border-slate-300 hover:border-amber-500 hover:bg-amber-50/40 rounded-xl p-6 text-center cursor-pointer transition-all group">
+                    <input type="file" id="prdFileInput" accept=".docx,.doc,.pdf,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" class="hidden" onchange="handlePrdFileChange(event)">
+                    <div class="w-14 h-14 rounded-full bg-amber-100 text-amber-600 mx-auto flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
+                        <i class="fa-solid fa-cloud-arrow-up text-2xl"></i>
+                    </div>
+                    <p class="text-sm font-bold text-slate-700">點擊選擇檔案，或將 PRD / 規格書拖曳至此處</p>
+                    <p class="text-xs text-slate-400 mt-1">支援 .docx、.doc、.pdf、.txt（建議檔案大小 15MB 以內）</p>
+                </div>
+
+                <!-- File Parsing Status & Snippet Preview -->
+                <div id="prdFileCard" class="hidden border border-slate-200 rounded-xl bg-slate-50 p-3.5 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5 overflow-hidden">
+                            <div id="prdFileIcon" class="w-9 h-9 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center shrink-0">
+                                <i class="fa-solid fa-file-lines"></i>
+                            </div>
+                            <div class="overflow-hidden">
+                                <p id="prdFileName" class="text-sm font-bold text-slate-800 truncate"></p>
+                                <p id="prdFileMeta" class="text-xs text-slate-500"></p>
+                            </div>
+                        </div>
+                        <button onclick="clearUploadedPrdFile()" class="text-xs text-slate-400 hover:text-red-500 px-2 py-1 rounded hover:bg-red-50 transition-colors shrink-0" title="移除檔案">
+                            <i class="fa-solid fa-trash-can mr-1"></i>移除
+                        </button>
+                    </div>
+                    <div id="prdExcerptBox" class="bg-white border border-slate-200 rounded-lg p-2.5 text-xs text-slate-600 max-h-28 overflow-y-auto whitespace-pre-wrap leading-relaxed font-mono"></div>
+                </div>
+
+                <!-- Optional Focus Prompt -->
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">
+                        <i class="fa-solid fa-magnifying-glass-chart text-amber-500 mr-1"></i>附加審查重點（選填）
+                    </label>
+                    <input type="text" id="prdAuditFocus" class="w-full p-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-amber-200 focus:border-amber-400 outline-none" placeholder="例如：請特別檢查 Firebase 資料表設計、會員權限邊界或功能遺漏...">
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="p-4 bg-slate-50 border-t border-slate-200 flex justify-between items-center gap-2 shrink-0">
+                <span class="text-[11px] text-slate-400">@2020 TonyStudio 規格健檢引擎</span>
+                <div class="flex items-center gap-2">
+                    <button onclick="closeHealthCheckModal()" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-600 bg-slate-200 hover:bg-slate-300 transition-colors">
+                        取消
+                    </button>
+                    <button id="startFileHealthCheckBtn" onclick="executeUploadedHealthCheck()" disabled class="px-5 py-2 rounded-lg text-sm font-bold text-white bg-amber-500 hover:bg-amber-600 disabled:bg-slate-300 disabled:cursor-not-allowed shadow transition-colors flex items-center gap-2">
+                        <i class="fa-solid fa-stethoscope"></i> <span>開始執行檔案健檢</span>
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -1163,51 +1253,329 @@
             }
         };
 
-        // --- Feature 2: Health Check ---
-        window.healthCheck = async () => {
-            const data = getFormData();
+        // --- Feature 2: Uploaded PRD / Spec File Health Check (Word / PDF / TXT) ---
+        if (window.pdfjsLib) {
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+
+        let uploadedPrdState = {
+            fileName: '',
+            fileType: '',
+            fileSize: 0,
+            extractedText: '',
+            pdfBase64: null // Fallback when PDF is scanned image-only
+        };
+
+        window.openHealthCheckModal = () => {
+            document.getElementById('healthCheckModal').classList.remove('hidden');
+        };
+
+        window.closeHealthCheckModal = () => {
+            document.getElementById('healthCheckModal').classList.add('hidden');
+        };
+
+        window.clearUploadedPrdFile = () => {
+            uploadedPrdState = { fileName: '', fileType: '', fileSize: 0, extractedText: '', pdfBase64: null };
+            const fileInput = document.getElementById('prdFileInput');
+            if (fileInput) fileInput.value = '';
+            document.getElementById('prdFileCard').classList.add('hidden');
+            document.getElementById('startFileHealthCheckBtn').disabled = true;
+        };
+
+        // Setup Drag & Drop on DOM ready
+        document.addEventListener('DOMContentLoaded', () => {
+            const dropzone = document.getElementById('prdDropzone');
+            if (!dropzone) return;
+
+            ['dragenter', 'dragover'].forEach(evtName => {
+                dropzone.addEventListener(evtName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropzone.classList.add('border-amber-500', 'bg-amber-50');
+                });
+            });
+
+            ['dragleave', 'drop'].forEach(evtName => {
+                dropzone.addEventListener(evtName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    dropzone.classList.remove('border-amber-500', 'bg-amber-50');
+                });
+            });
+
+            dropzone.addEventListener('drop', (e) => {
+                const files = e.dataTransfer?.files;
+                if (files && files.length > 0) {
+                    processPrdFile(files[0]);
+                }
+            });
+        });
+
+        window.handlePrdFileChange = (event) => {
+            const file = event.target.files?.[0];
+            if (file) processPrdFile(file);
+        };
+
+        function arrayBufferToBase64(buffer) {
+            let binary = '';
+            const bytes = new Uint8Array(buffer);
+            const chunkSize = 0x8000;
+            for (let i = 0; i < bytes.length; i += chunkSize) {
+                binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+            }
+            return btoa(binary);
+        }
+
+        async function parsePdfText(arrayBuffer) {
+            if (!window.pdfjsLib) throw new Error('PDF 解析元件尚未載入完成，請檢查網路連線後重試。');
+            const loadingTask = window.pdfjsLib.getDocument({ data: arrayBuffer.slice(0) });
+            const pdf = await loadingTask.promise;
+            let fullText = '';
+            for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+                const page = await pdf.getPage(pageNum);
+                const content = await page.getTextContent();
+                const pageText = content.items.map(item => item.str).join(' ');
+                fullText += `\n--- [第 ${pageNum} 頁] ---\n` + pageText;
+            }
+            return { text: fullText.trim(), pageCount: pdf.numPages };
+        }
+
+        async function parseWordDocument(file, ext) {
+            const arrayBuffer = await file.arrayBuffer();
+            const bytes = new Uint8Array(arrayBuffer);
+
+            // Check if file is ZIP-based (.docx) via PK header (0x50, 0x4B)
+            const isZipDocx = bytes.length > 4 && bytes[0] === 0x50 && bytes[1] === 0x4B;
+            if (ext === 'docx' || isZipDocx) {
+                if (!window.mammoth) throw new Error('Word 解析元件尚未載入完成，請稍後再試。');
+                const result = await window.mammoth.extractRawText({ arrayBuffer });
+                return (result.value || '').trim();
+            }
+
+            // Check if .doc is HTML / XML wrapped (such as .doc files exported by this platform or Word XML)
+            const textDecoder = new TextDecoder('utf-8', { fatal: false });
+            const rawStr = textDecoder.decode(arrayBuffer);
+            if (rawStr.includes('<html') || rawStr.includes('<body') || rawStr.includes('<w:WordDocument') || rawStr.includes('<?xml')) {
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(rawStr, 'text/html');
+                doc.querySelectorAll('style, script, meta, head').forEach(el => el.remove());
+                return (doc.body ? doc.body.innerText : doc.documentElement.textContent || '').trim();
+            }
+
+            // Check for legacy binary OLE2 .doc header (0xD0, 0xCF, 0x11, 0xE0)
+            const isOleBinary = bytes.length > 8 && bytes[0] === 0xD0 && bytes[1] === 0xCF && bytes[2] === 0x11 && bytes[3] === 0xE0;
+            if (isOleBinary) {
+                // Attempt UTF-16LE readable text stream extraction for legacy Word 97-2003
+                const utf16Text = new TextDecoder('utf-16le', { fatal: false }).decode(arrayBuffer);
+                const cleanChunks = utf16Text.match(/[\u4e00-\u9fa5a-zA-Z0-9，。、！？：；（）「」『』【】《》\-\.\,\:\;\(\)\[\]\/\\\s]{6,}/g) || [];
+                const merged = cleanChunks.join('\n').replace(/\s{3,}/g, ' ').trim();
+                if (merged.length >= 40) return merged;
+                throw new Error('此為舊版二進位加密或特殊編碼之 .doc 檔，建議於 Word 另存為「.docx」或「.pdf」後再上傳，以獲得 100% 精準解析！');
+            }
+
+            // Plain text fallback
+            return rawStr.trim();
+        }
+
+        async function processPrdFile(file) {
+            const ext = (file.name.split('.').pop() || '').toLowerCase();
+            if (!['docx', 'doc', 'pdf', 'txt'].includes(ext)) {
+                window.showUiAlert('不支援的檔案格式！\n請上傳 Word (.docx / .doc)、PDF (.pdf) 或純文字 (.txt) 規格書檔案。');
+                return;
+            }
+
+            if (file.size > 15 * 1024 * 1024) {
+                window.showUiAlert('檔案過大！\n請上傳 15MB 以內的 PRD 或規格書文件。');
+                return;
+            }
+
+            const card = document.getElementById('prdFileCard');
+            const iconBox = document.getElementById('prdFileIcon');
+            const nameEl = document.getElementById('prdFileName');
+            const metaEl = document.getElementById('prdFileMeta');
+            const excerptEl = document.getElementById('prdExcerptBox');
+            const startBtn = document.getElementById('startFileHealthCheckBtn');
+
+            card.classList.remove('hidden');
+            nameEl.innerText = file.name;
+            metaEl.innerText = '正在解析檔案內容...';
+            excerptEl.innerText = '讀取中，請稍候...';
+            startBtn.disabled = true;
+
+            // Update file type icon styling
+            if (ext === 'pdf') {
+                iconBox.className = 'w-9 h-9 rounded-lg bg-red-100 text-red-600 flex items-center justify-center shrink-0';
+                iconBox.innerHTML = '<i class="fa-solid fa-file-pdf"></i>';
+            } else if (ext === 'docx' || ext === 'doc') {
+                iconBox.className = 'w-9 h-9 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center shrink-0';
+                iconBox.innerHTML = '<i class="fa-solid fa-file-word"></i>';
+            } else {
+                iconBox.className = 'w-9 h-9 rounded-lg bg-slate-200 text-slate-700 flex items-center justify-center shrink-0';
+                iconBox.innerHTML = '<i class="fa-solid fa-file-lines"></i>';
+            }
+
+            try {
+                let extractedText = '';
+                let pdfBase64 = null;
+                let extraInfo = '';
+
+                if (ext === 'txt') {
+                    extractedText = (await file.text()).trim();
+                } else if (ext === 'docx' || ext === 'doc') {
+                    extractedText = await parseWordDocument(file, ext);
+                } else if (ext === 'pdf') {
+                    const arrayBuffer = await file.arrayBuffer();
+                    const pdfRes = await parsePdfText(arrayBuffer);
+                    extractedText = pdfRes.text;
+                    extraInfo = `共 ${pdfRes.pageCount} 頁 · `;
+
+                    // If PDF is scanned image with almost no selectable text, enable multimodal PDF inlineData
+                    const pureChars = extractedText.replace(/---\s*\[第\s*\d+\s*頁\]\s*---/g, '').trim();
+                    if (pureChars.length < 30) {
+                        pdfBase64 = arrayBufferToBase64(arrayBuffer);
+                        extractedText = '';
+                    }
+                }
+
+                if (!extractedText && !pdfBase64) {
+                    throw new Error('檔案內容為空白，或無法擷取有效文字，請確認檔案內容後重試。');
+                }
+
+                uploadedPrdState = {
+                    fileName: file.name,
+                    fileType: ext.toUpperCase(),
+                    fileSize: file.size,
+                    extractedText: extractedText,
+                    pdfBase64: pdfBase64
+                };
+
+                const sizeKB = (file.size / 1024).toFixed(1);
+                if (pdfBase64) {
+                    metaEl.innerText = `${ext.toUpperCase()} (${sizeKB} KB) · ${extraInfo}偵測為掃描/圖片型 PDF，將啟用 AI 多模態視覺直讀`;
+                    excerptEl.innerText = '📸 [系統已將 PDF 封裝為多模態文件載荷，點擊下方按鈕即可由 Gemini 直接讀取版面與文字進行健檢]';
+                } else {
+                    metaEl.innerText = `${ext.toUpperCase()} (${sizeKB} KB) · ${extraInfo}成功擷取 ${extractedText.length.toLocaleString()} 字`;
+                    excerptEl.innerText = extractedText.slice(0, 500) + (extractedText.length > 500 ? '\n...(預覽前 500 字，完整內容將送交 AI 健檢)...' : '');
+                }
+
+                startBtn.disabled = false;
+            } catch (err) {
+                console.error('File Parse Error:', err);
+                clearUploadedPrdFile();
+                window.showUiAlert('檔案解析失敗：\n' + err.message);
+            }
+        }
+
+        async function callGeminiForPrdAudit(promptText, pdfBase64 = null) {
+            if (!pdfBase64) {
+                return await callGemini(promptText, false);
+            }
+            const uiInput = document.getElementById('uiApiKeyInput');
+            const apiKey = uiInput ? uiInput.value.trim() : '';
+            if (!apiKey) {
+                window.showUiAlert("執行失敗：\n請先在右上角輸入您的「Gemini API Key」。\n若無金鑰，請點擊旁邊的連結免費申請。");
+                throw new Error("缺少 API Key");
+            }
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent?key=${apiKey}`;
+            const payload = {
+                contents: [{
+                    parts: [
+                        { text: promptText },
+                        { inlineData: { mimeType: 'application/pdf', data: pdfBase64 } }
+                    ]
+                }]
+            };
+            const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+            if (!response.ok) {
+                if (response.status === 400 || response.status === 403) {
+                    throw new Error("API Key 無效或遭到拒絕，請確認您申請的 Key 是否正確。");
+                }
+                throw new Error(`API 發生錯誤: ${response.status}`);
+            }
+            const result = await response.json();
+            return result.candidates[0].content.parts[0].text;
+        }
+
+        window.executeUploadedHealthCheck = async () => {
+            if (!uploadedPrdState.extractedText && !uploadedPrdState.pdfBase64) {
+                return window.showUiAlert('請先上傳 Word、PDF 或 TXT 格式的 PRD / 規格書檔案！');
+            }
+
+            const auditFocus = (document.getElementById('prdAuditFocus')?.value || '').trim();
             const btn = document.getElementById('healthCheckBtn');
+            const modalBtn = document.getElementById('startFileHealthCheckBtn');
             const origHTML = btn.innerHTML;
-            
+            const origModalHTML = modalBtn.innerHTML;
+
+            closeHealthCheckModal();
+
             btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
             btn.disabled = true;
-            document.getElementById('loadingText').innerHTML = 'AI 醫師正在診斷需求健康度...<br><span class="text-xs text-slate-500 font-normal">通常需要 5-10 秒鐘</span>';
+            modalBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 診斷中...';
+            modalBtn.disabled = true;
+
+            document.getElementById('loadingText').innerHTML = `AI 審查顧問正在深度診斷您上傳的規格書...<br><span class="text-xs text-amber-600 font-semibold mt-1 inline-block"><i class="fa-solid fa-file-circle-check mr-1"></i>${uploadedPrdState.fileName}</span>`;
             document.getElementById('loadingState').classList.remove('hidden');
             document.getElementById('emptyState').classList.add('hidden');
             document.getElementById('previewContent').classList.add('hidden');
             document.getElementById('statusTag').classList.add('hidden');
 
-            const prompt = `你是 Vibe Coding 需求審查顧問。請分析以下需求草稿，進行「PRD 需求健檢」。
-            專案: ${data.projectName} (${data.oneLiner})
-            背景: ${data.background}
-            功能: ${data.features}
-            開發型態: ${data.devType}
-            
-            【評分基準與審查邏輯 - 極度重要】：
-            這是一份即將交給「Gemini Canvas (AI)」進行開發的早期規格草稿。
-            1. **【85分保底標準】**：只要「商業邏輯一致」且「前端與 Firebase 架構選擇沒有矛盾」，請給予 85~95 分的基礎高分。
-            2. **【寬容審查】**：這是一份早期藍圖，絕對不要因為「缺少詳細程式碼實作細節」而扣分。
-            
-            請輸出 Markdown 報告：1. 健康度評分(0-100) 2. 優點分析 3. 潛在風險與盲點 4. 具體修改建議。`;
+            // Cap extremely large documents safely within context window
+            const maxChars = 60000;
+            const docContent = uploadedPrdState.extractedText.length > maxChars
+                ? uploadedPrdState.extractedText.slice(0, maxChars) + '\n\n...[系統提示：文件超過 60,000 字，已截取核心段落進行審查]...'
+                : uploadedPrdState.extractedText;
+
+            const prompt = `你是一位專精於「Gemini Canvas + Firebase Serverless 全端架構」的資深 Vibe Coding 產品規格審查顧問。
+請針對使用者上傳的 PRD / 產品需求規格書檔案進行全面且專業的「PRD 規格需求健檢」。
+
+【上傳檔案資訊】
+- 檔案名稱：${uploadedPrdState.fileName}
+- 檔案格式：${uploadedPrdState.fileType}
+${auditFocus ? `- 使用者指定特別審查重點：${auditFocus}` : ''}
+
+【審查與評分準則】：
+1. **架構一致性檢驗**：檢視文件中的功能需求（例如是否需要會員登入、跨裝置資料同步、檔案上傳、權限控管）與其選擇的前後端技術架構（例如純前端 LocalStorage vs. Firebase Auth / Firestore / Storage）是否完全吻合、有無邏輯矛盾。
+2. **規格完整性盤點**：檢視是否明確定義「專案目標與痛點」、「目標使用者 (Persona)」、「核心功能清單」、「不做什麼 (Scope Exclusion 反向邊界限制)」、「運作流程 / 資料流」、「資料庫 Schema」與「例外錯誤處理 (Edge Cases)」。
+3. **Vibe Coding 可執行度**：評估若將這份規格書直接交給 AI (Gemini Canvas) 進行開發，是否會因描述模糊而引發 AI 幻覺（Hallucination），並給出具體可落地的補強條目。
+4. **公允評分標準**：若商業邏輯清晰且前後端架構無矛盾，請給予 85~95 分的肯定高分；若有明顯架構衝突或關鍵章節缺漏，請精準指出並給予對應分數。
+
+請嚴格以清晰的 Markdown 格式輸出以下六大章節報告：
+1. **📊 規格健康度總評分 (0-100 分)**：列出總分、各維度小分表格（商業邏輯、架構一致性、邊界明確度、資料結構、AI 開發就緒度）與一句話總評。
+2. **✅ 現有規格優點與亮點分析**
+3. **⚠️ 架構矛盾與潛在風險盲點**（特別標註可能導致 AI 寫出錯誤程式碼的模糊地帶）
+4. **🧩 缺漏章節與邊界條件盤點**（檢查 Scope Exclusion 與 Edge Cases）
+5. **🛠️ 具體修改與補強建議**（請直接提供可複製貼回 PRD 的具體補強文字範例）
+6. **🚀 下一步 Vibe Coding 開發行動指南**
+
+${uploadedPrdState.pdfBase64 ? '【請直接讀取隨附的 PDF 規格書檔案內容進行上述完整健檢】' : `【上傳之 PRD / 規格書全文內容如下】：\n"""\n${docContent}\n"""`}`;
 
             try {
-                const text = await callGemini(prompt);
-                document.getElementById('previewTitle').innerHTML = '<i class="fa-solid fa-user-doctor mr-2 text-amber-500"></i>健檢報告';
-                document.getElementById('statusTag').innerHTML = '診斷完成';
+                const text = await callGeminiForPrdAudit(prompt, uploadedPrdState.pdfBase64);
+                document.getElementById('previewTitle').innerHTML = `<i class="fa-solid fa-user-doctor mr-2 text-amber-500"></i>檔案健檢報告 <span class="text-xs font-normal text-slate-500 ml-1">(${uploadedPrdState.fileName})</span>`;
+                document.getElementById('statusTag').innerHTML = `${uploadedPrdState.fileType} 診斷完成`;
                 document.getElementById('statusTag').className = 'text-[10px] sm:text-xs bg-amber-100 text-amber-700 px-2 py-1 rounded-full font-medium shadow-sm border border-amber-200';
                 document.getElementById('statusTag').classList.remove('hidden');
-                
+
                 document.getElementById('previewContent').innerHTML = marked.parse(text);
                 document.getElementById('previewContent').classList.remove('hidden');
                 generatedText = text;
-                
-                if(window.saveToCloudHistory) window.saveToCloudHistory('健檢', data, text);
-            } catch(e) {
-                if(e.message !== "缺少 API Key") window.showUiAlert('健檢發生異常: \n' + e.message);
+
+                // Save audit record to Firebase Cloud History
+                const currentForm = getFormData();
+                const historyMeta = {
+                    ...currentForm,
+                    projectName: `[檔案健檢] ${uploadedPrdState.fileName}`
+                };
+                if (window.saveToCloudHistory) window.saveToCloudHistory('健檢', historyMeta, text);
+            } catch (e) {
+                if (e.message !== "缺少 API Key") window.showUiAlert('檔案健檢發生異常：\n' + e.message);
                 document.getElementById('emptyState').classList.remove('hidden');
             } finally {
                 btn.innerHTML = origHTML;
                 btn.disabled = false;
+                modalBtn.innerHTML = origModalHTML;
+                modalBtn.disabled = false;
                 document.getElementById('loadingState').classList.add('hidden');
             }
         };
